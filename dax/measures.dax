@@ -1,0 +1,234 @@
+// ============================================================================
+// Olist Power BI dashboard: measures
+// ----------------------------------------------------------------------------
+// Create these in a dedicated "_Measures" table (Home > Enter data > name it
+// _Measures > Load), one measure at a time: select _Measures, New measure, paste
+// the line(s) under the "// Measure:" header, and set the format listed.
+// The display folder groups them in the Data pane (Model view > Properties).
+//
+// The measures marked [validated] must reproduce docs/validation.md exactly.
+// Definitions follow olist-data-platform's metric definitions:
+//   GMV = items + freight, all order statuses
+//   Late = delivered on a day after the estimated date (delivered orders only)
+// ============================================================================
+
+
+// ---------------------------------------------------------------------------
+// Display folder: Orders
+// ---------------------------------------------------------------------------
+
+// Measure: GMV   [validated]   Format: Currency R$, 0 decimals (2 for validation)
+GMV = SUM ( fact_orders[order_gross_value] )
+
+// Measure: Orders   [validated]   Format: Whole number, thousands separator
+Orders = COUNTROWS ( fact_orders )
+
+// Measure: Delivered Orders   [validated]   Format: Whole number
+Delivered Orders =
+CALCULATE ( [Orders], fact_orders[is_delivered] = TRUE () )
+
+// Measure: Avg Order Value   Format: Currency R$, 2 decimals
+Avg Order Value = DIVIDE ( [GMV], [Orders] )
+
+// Measure: GMV Previous Month   Format: Currency R$
+// Needs dim_date marked as the date table (see docs/build_guide.md, step 4).
+GMV Previous Month =
+CALCULATE ( [GMV], DATEADD ( dim_date[date], -1, MONTH ) )
+
+// Measure: GMV MoM %   Format: Percentage, 1 decimal
+GMV MoM % =
+DIVIDE ( [GMV] - [GMV Previous Month], [GMV Previous Month] )
+
+// Measure: GMV YTD   Format: Currency R$
+GMV YTD = TOTALYTD ( [GMV], dim_date[date] )
+
+// Measure: Delivered Orders by Delivery Date   Format: Whole number
+// Uses the inactive relationship dim_date[date] -> fact_orders[delivered_date],
+// so a month shows what was delivered in it rather than what was ordered.
+Delivered Orders by Delivery Date =
+CALCULATE (
+    [Delivered Orders],
+    USERELATIONSHIP ( dim_date[date], fact_orders[delivered_date] )
+)
+
+
+// ---------------------------------------------------------------------------
+// Display folder: Delivery
+// ---------------------------------------------------------------------------
+
+// Measure: Late Deliveries   Format: Whole number
+Late Deliveries =
+CALCULATE ( [Orders], fact_orders[is_late_delivery] = TRUE () )
+
+// Measure: Late Delivery Rate   [validated]   Format: Percentage, 2 decimals
+Late Delivery Rate = DIVIDE ( [Late Deliveries], [Delivered Orders] )
+
+// Measure: National Late Rate   Format: Percentage, 2 decimals
+// The rate ignoring any state or region filter: the reference line on state charts.
+National Late Rate =
+CALCULATE ( [Late Delivery Rate], REMOVEFILTERS ( dim_state ) )
+
+// Measure: Late Rate vs National (pp)   Format: Decimal, 1 decimal
+Late Rate vs National (pp) =
+( [Late Delivery Rate] - [National Late Rate] ) * 100
+
+// Measure: Avg Days to Deliver   Format: Decimal, 1 decimal
+Avg Days to Deliver =
+CALCULATE (
+    AVERAGE ( fact_orders[days_to_deliver] ),
+    fact_orders[is_delivered] = TRUE ()
+)
+
+// Measure: Avg Estimated Days   Format: Decimal, 1 decimal
+Avg Estimated Days =
+CALCULATE (
+    AVERAGE ( fact_orders[estimated_delivery_days] ),
+    fact_orders[is_delivered] = TRUE ()
+)
+
+// Measure: Avg Estimate Slack (days)   Format: Decimal, 1 decimal
+// How many days earlier than promised orders arrive on average.
+// Less slack goes with more lateness on the long lanes (see olist-product-analytics 04).
+Avg Estimate Slack (days) = [Avg Estimated Days] - [Avg Days to Deliver]
+
+
+// ---------------------------------------------------------------------------
+// Display folder: Reviews
+// ---------------------------------------------------------------------------
+
+// Measure: Avg Review   Format: Decimal, 2 decimals
+Avg Review = AVERAGE ( fact_orders[review_score] )
+
+// Measure: Avg Review On Time   [validated]   Format: Decimal, 2 decimals
+Avg Review On Time =
+CALCULATE (
+    [Avg Review],
+    fact_orders[is_delivered] = TRUE (),
+    fact_orders[is_late_delivery] = FALSE ()
+)
+
+// Measure: Avg Review Late   [validated]   Format: Decimal, 2 decimals
+Avg Review Late =
+CALCULATE ( [Avg Review], fact_orders[is_late_delivery] = TRUE () )
+
+// Measure: Review Gap   Format: Decimal, 2 decimals
+Review Gap = [Avg Review On Time] - [Avg Review Late]
+
+// Measure: Reviewed Orders   Format: Whole number
+Reviewed Orders =
+CALCULATE ( [Orders], NOT ISBLANK ( fact_orders[review_score] ) )
+
+// Measure: Negative Review Rate   [validated]   Format: Percentage, 2 decimals
+// Negative = review score 1 or 2, over orders that have a review.
+Negative Review Rate =
+DIVIDE (
+    CALCULATE ( [Orders], fact_orders[is_negative_review] = TRUE () ),
+    [Reviewed Orders]
+)
+
+
+// ---------------------------------------------------------------------------
+// Display folder: Sellers
+// dim_seller is seller-grain and has no relationship to fact_orders (an order
+// can have several sellers, and the marts keep seller metrics at seller grain),
+// so these measures read dim_seller only. Slice them with dim_seller columns.
+// ---------------------------------------------------------------------------
+
+// Measure: Sellers   [validated]   Format: Whole number
+Sellers = COUNTROWS ( dim_seller )
+
+// Measure: Seller Revenue   Format: Currency R$
+Seller Revenue = SUM ( dim_seller[gross_revenue] )
+
+// Measure: Share of Sellers   Format: Percentage, 1 decimal
+Share of Sellers =
+DIVIDE ( [Sellers], CALCULATE ( [Sellers], ALL ( dim_seller ) ) )
+
+// Measure: Share of Seller Revenue   Format: Percentage, 1 decimal
+Share of Seller Revenue =
+DIVIDE ( [Seller Revenue], CALCULATE ( [Seller Revenue], ALL ( dim_seller ) ) )
+
+// Measure: Top 5% Seller Revenue Share   [validated]   Format: Percentage, 2 decimals
+Top 5% Seller Revenue Share =
+VAR TotalSellers = CALCULATE ( [Sellers], ALL ( dim_seller ) )
+RETURN
+    DIVIDE (
+        CALCULATE ( [Seller Revenue], ALL ( dim_seller ), dim_seller[revenue_rank] <= TotalSellers * 0.05 ),
+        CALCULATE ( [Seller Revenue], ALL ( dim_seller ) )
+    )
+
+// Measure: Top 20% Seller Revenue Share   Format: Percentage, 2 decimals   (expected 82.06%)
+Top 20% Seller Revenue Share =
+VAR TotalSellers = CALCULATE ( [Sellers], ALL ( dim_seller ) )
+RETURN
+    DIVIDE (
+        CALCULATE ( [Seller Revenue], ALL ( dim_seller ), dim_seller[revenue_rank] <= TotalSellers * 0.20 ),
+        CALCULATE ( [Seller Revenue], ALL ( dim_seller ) )
+    )
+
+// Measure: Cumulative Revenue Share   Format: Percentage, 0 decimals
+// Pareto curve: put dim_seller[revenue_percentile] on the x-axis.
+Cumulative Revenue Share =
+VAR Upto = MAX ( dim_seller[revenue_percentile] )
+RETURN
+    DIVIDE (
+        CALCULATE ( [Seller Revenue], ALL ( dim_seller ), dim_seller[revenue_percentile] <= Upto ),
+        CALCULATE ( [Seller Revenue], ALL ( dim_seller ) )
+    )
+
+// Measure: At-Risk Sellers   [validated]   Format: Whole number
+// at_risk = at least 5 delivered orders AND (avg review < 3.0 OR late rate > 20%)
+At-Risk Sellers =
+CALCULATE ( [Sellers], dim_seller[risk_status] = "at_risk" )
+
+// Measure: At-Risk Revenue Share   [validated]   Format: Percentage, 2 decimals
+At-Risk Revenue Share =
+DIVIDE ( CALCULATE ( [Seller Revenue], dim_seller[risk_status] = "at_risk" ), [Seller Revenue] )
+
+// Measure: Insufficient History Sellers   Format: Whole number
+Insufficient History Sellers =
+CALCULATE ( [Sellers], dim_seller[risk_status] = "insufficient_history" )
+
+// Measure: Insufficient History Share   [validated]   Format: Percentage, 2 decimals
+Insufficient History Share = DIVIDE ( [Insufficient History Sellers], [Sellers] )
+
+// Measure: Seller Late Rate   Format: Percentage, 2 decimals
+// Order-weighted: late deliveries / delivered orders across the sellers in context.
+Seller Late Rate =
+DIVIDE ( SUM ( dim_seller[late_deliveries] ), SUM ( dim_seller[delivered_orders] ) )
+
+
+// ---------------------------------------------------------------------------
+// Display folder: Customers
+// dim_customer also holds customers whose orders were never delivered
+// (segment "no_delivered_order"); the customer measures exclude them, like the mart.
+// ---------------------------------------------------------------------------
+
+// Measure: Customers   [validated]   Format: Whole number
+Customers =
+CALCULATE (
+    COUNTROWS ( dim_customer ),
+    dim_customer[customer_segment] <> "no_delivered_order"
+)
+
+// Measure: Repeat Customers   Format: Whole number
+Repeat Customers =
+CALCULATE ( [Customers], dim_customer[is_repeat_customer] = TRUE () )
+
+// Measure: One-Time Customer Share   [validated]   Format: Percentage, 2 decimals
+One-Time Customer Share =
+DIVIDE ( [Customers] - [Repeat Customers], [Customers] )
+
+// Measure: Customer Spend   Format: Currency R$
+Customer Spend = SUM ( dim_customer[monetary_value] )
+
+// Measure: Avg Customer Spend   Format: Currency R$, 2 decimals
+Avg Customer Spend = DIVIDE ( [Customer Spend], [Customers] )
+
+// Measure: Share of Customers   Format: Percentage, 1 decimal
+Share of Customers =
+DIVIDE ( [Customers], CALCULATE ( [Customers], ALL ( dim_customer ) ) )
+
+// Measure: Share of Customer Spend   Format: Percentage, 1 decimal
+Share of Customer Spend =
+DIVIDE ( [Customer Spend], CALCULATE ( [Customer Spend], ALL ( dim_customer ) ) )

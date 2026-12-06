@@ -1,0 +1,98 @@
+[
+  {
+    "metric": "Total GMV",
+    "power_bi_measure": "[GMV]",
+    "value": 15843553.239999084,
+    "display": "R$ 15,843,553.24"
+  },
+  {
+    "metric": "Orders",
+    "power_bi_measure": "[Orders]",
+    "value": 99441.0,
+    "display": "99,441"
+  },
+  {
+    "metric": "Delivered orders",
+    "power_bi_measure": "[Delivered Orders]",
+    "value": 96478.0,
+    "display": "96,478"
+  },
+  {
+    "metric": "Late delivery rate",
+    "power_bi_measure": "[Late Delivery Rate]",
+    "value": 0.0677252845208234,
+    "display": "6.77%"
+  },
+  {
+    "metric": "Avg review, on time",
+    "power_bi_measure": "[Avg Review On Time]",
+    "value": 4.290293009580664,
+    "display": "4.29"
+  },
+  {
+    "metric": "Avg review, late",
+    "power_bi_measure": "[Avg Review Late]",
+    "value": 2.2708039492242595,
+    "display": "2.27"
+  },
+  {
+    "metric": "Negative review rate (all reviewed orders)",
+    "power_bi_measure": "[Negative Review Rate]",
+    "value": 0.1468993544333303,
+    "display": "14.69%"
+  },
+  {
+    "metric": "Revenue share, top 5% of sellers",
+    "power_bi_measure": "[Top 5% Seller Revenue Share]",
+    "value": 0.5239287206762965,
+    "display": "52.39%"
+  },
+  {
+    "metric": "Sellers",
+    "power_bi_measure": "[Sellers]",
+    "value": 3095.0,
+    "display": "3,095"
+  },
+  {
+    "metric": "At-risk sellers",
+    "power_bi_measure": "[At-Risk Sellers]",
+    "value": 111.0,
+    "display": "111"
+  },
+  {
+    "metric": "Revenue share, at-risk sellers",
+    "power_bi_measure": "[At-Risk Revenue Share]",
+    "value": 0.03111145918679033,
+    "display": "3.11%"
+  },
+  {
+    "metric": "Sellers with < 5 deliveries (share)",
+    "power_bi_measure": "[Insufficient History Share]",
+    "value": 0.4294022617124394,
+    "display": "42.94%"
+  },
+  {
+    "metric": "Customers with a delivered order",
+    "power_bi_measure": "[Customers]",
+    "value": 93358.0,
+    "display": "93,358"
+  },
+  {
+    "metric": "One-time customer share",
+    "power_bi_measure": "[One-Time Customer Share]",
+    "value": 0.9699972150217443,
+    "display": "97.00%"
+  },
+  {
+    "metric": "Late rate, interstate (single-origin orders)",
+    "power_bi_measure": "[Late Delivery Rate] with route_type = Interstate",
+    "value": 0.08092655035918488,
+    "display": "8.09%"
+  },
+  {
+    "metric": "Late rate, same state (single-origin orders)",
+    "power_bi_measure": "[Late Delivery Rate] with route_type = Same state",
+    "value": 0.04519953730480046,
+    "display": "4.52%"
+  }
+]
